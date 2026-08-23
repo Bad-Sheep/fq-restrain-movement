@@ -21,3 +21,16 @@ jobs:
         run: npm test
       - name: Run lint
         run: npm run lint
+      - name: Build Foundry package
+        run: |
+          mkdir -p dist/package
+          cp module.json LICENSE README.md dist/package/
+          cp -R src lang dist/package/
+          cd dist/package
+          zip -r ../fq-restrain-movement.zip .
+      - name: Upload Foundry package
+        uses: actions/upload-artifact@v4
+        with:
+          name: fq-restrain-movement-foundry
+          path: dist/fq-restrain-movement.zip
+          if-no-files-found: error
