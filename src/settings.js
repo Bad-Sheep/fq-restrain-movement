@@ -1,32 +1,12 @@
 import { MODULE_ID, SETTINGS, KEYBINDINGS } from "./constants.js";
+import { grantDashForCurrentTurn } from "./dash.js";
 
-/**
- * État module-level de la touche de bypass maintenue.
- * Lu par le moteur via `isBypassHeld()` pour court-circuiter les règles tant
- * que la touche reste enfoncée.
- */
 let bypassHeld = false;
 
-/**
- * Indique si la touche de bypass est actuellement maintenue.
- * @returns {boolean}
- */
 export function isBypassHeld() {
   return bypassHeld;
 }
 
-/**
- * Enregistre les réglages monde du module :
- * - `distanceEnabled` : active/désactive la règle de limite de vitesse de combat.
- * - `turnEnabled` : active/désactive le blocage du déplacement hors de son tour.
- * - `gmNotRestrained` : le MJ n'est pas soumis aux restrictions.
- * - `takeBackEnabled` : active/désactive le veto du retour en arrière (take-back).
- * - `takeBackGraceSeconds` : fenêtre de grâce (secondes) avant gel de la
- *   position engagée par le suivi de take-back. Défaut 0 (gel immédiat). Le
- *   plancher défensif (négatif/NaN -> 0) est assuré à la lecture dans
- *   `tracking.js`, aucune contrainte min/max codée côté Foundry.
- * Tous `scope: "world"` : seul le MJ peut les modifier.
- */
 export function registerSettings() {
   game.settings.register(MODULE_ID, SETTINGS.distanceEnabled, {
     scope: "world",
@@ -35,6 +15,15 @@ export function registerSettings() {
     default: true,
     name: "FQRESTRAIN.settings.distanceEnabled.name",
     hint: "FQRESTRAIN.settings.distanceEnabled.hint",
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.dashEnabled, {
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    name: "FQRESTRAIN.settings.dashEnabled.name",
+    hint: "FQRESTRAIN.settings.dashEnabled.hint",
   });
 
   game.settings.register(MODULE_ID, SETTINGS.turnEnabled, {
@@ -74,11 +63,6 @@ export function registerSettings() {
   });
 }
 
-/**
- * Enregistre le keybinding de bypass : maintenu enfoncé, désactive les règles
- * le temps du déplacement. L'état pressé est exposé ici via `isBypassHeld`.
- * Touche par défaut : Alt gauche.
- */
 export function registerKeybindings() {
   game.keybindings.register(MODULE_ID, KEYBINDINGS.bypass, {
     name: "FQRESTRAIN.keybindings.bypass.name",
@@ -90,6 +74,22 @@ export function registerKeybindings() {
     onUp: () => {
       bypassHeld = false;
     },
+    precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL,
+  });
+
+  game.keybindings.register(MODULE_ID, KEYBINDINGS.dash, {
+    name: "FQRESTRAIN.keybindings.dash.name",
+    hint: "FQRESTRAIN.keybindings.dash.hint",
+    editable: [],
+    onDown: () => grantDashForCurrentTurn("action"),
+    precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL,
+  });
+
+  game.keybindings.register(MODULE_ID, KEYBINDINGS.cunningDash, {
+    name: "FQRESTRAIN.keybindings.cunningDash.name",
+    hint: "FQRESTRAIN.keybindings.cunningDash.hint",
+    editable: [],
+    onDown: () => grantDashForCurrentTurn("bonus"),
     precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL,
   });
 }
