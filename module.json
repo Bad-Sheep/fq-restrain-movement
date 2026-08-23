@@ -1,8 +1,8 @@
 {
   "id": "fq-restrain-movement",
-  "title": "FQ Restrain Movement",
-  "description": "Configurable token movement restrictions for dnd5e (speed limit per movement mode, no move out of turn, no undo, ...), each toggleable, with per-case override hooks.",
-  "version": "1.0.0",
+  "title": "FQ Restrain Movement Extended",
+  "description": "Configurable dnd5e token movement enforcement with metric/imperial unit support, Dash and Cunning Action: Dash tracking, movement-mode speed limits, out-of-turn blocking and take-back rules.",
+  "version": "1.1.0",
   "languages": [
     {
       "lang": "en",
@@ -15,6 +15,12 @@
       "name": "Français",
       "path": "lang/fr.json",
       "flags": {}
+    },
+    {
+      "lang": "de",
+      "name": "Deutsch",
+      "path": "lang/de.json",
+      "flags": {}
     }
   ],
   "authors": [
@@ -24,6 +30,11 @@
       "url": "https://gitlab.com/lyrkhanjenkins",
       "discord": "lyrkhanjenkins",
       "flags": {}
+    },
+    {
+      "name": "Bad-Sheep",
+      "url": "https://github.com/Bad-Sheep",
+      "flags": {}
     }
   ],
   "esmodules": [
@@ -31,9 +42,9 @@
   ],
   "styles": [],
   "socket": false,
-  "url": "https://gitlab.com/final-quest/fq-restrain-movement",
-  "manifest": "https://gitlab.com/final-quest/fq-restrain-movement/-/raw/main/module.json",
-  "download": "https://gitlab.com/final-quest/fq-restrain-movement/-/jobs/15784773042/artifacts/raw/fq-restrain-movement.zip",
+  "url": "https://github.com/Bad-Sheep/fq-restrain-movement",
+  "manifest": "https://raw.githubusercontent.com/Bad-Sheep/fq-restrain-movement/main/module.json",
+  "download": "https://github.com/Bad-Sheep/fq-restrain-movement/releases/latest/download/fq-restrain-movement.zip",
   "compatibility": {
     "minimum": "14",
     "verified": "14.367"
