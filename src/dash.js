@@ -5,6 +5,7 @@ const CUNNING_IDENTIFIERS = new Set(["cunning-action"]);
 
 let turnKey = null;
 let grantsByToken = new Map();
+let usedActivationsByToken = new Map();
 
 function defaultDeps() {
   return {
@@ -37,6 +38,7 @@ function syncTurn(combat) {
   if (next !== turnKey) {
     turnKey = next;
     grantsByToken = new Map();
+    usedActivationsByToken = new Map();
   }
   return next;
 }
@@ -64,6 +66,41 @@ function grantsForToken(tokenDocument, deps) {
   const grants = persisted.grants.map((grant) => ({ ...grant }));
   grantsByToken.set(id, grants);
   return grants;
+}
+
+function usedActivationsForToken(tokenDocument, deps) {
+  const id = tokenId(tokenDocument);
+  const local = usedActivationsByToken.get(id);
+  if (local) return local;
+
+  const persisted = deps.readPersistedState(tokenDocument);
+  const values = persisted?.turnKey === turnKey && Array.isArray(persisted?.usedActivations)
+    ? persisted.usedActivations
+    : [];
+  const used = new Set(values);
+  usedActivationsByToken.set(id, used);
+  return used;
+}
+
+function persistTurnState(tokenDocument, deps) {
+  const id = tokenId(tokenDocument);
+  const persisted = {
+    turnKey,
+    grants: (grantsByToken.get(id) ?? []).map((entry) => ({ ...entry })),
+    usedActivations: [...(usedActivationsByToken.get(id) ?? new Set())],
+  };
+  try {
+    const pending = deps.persistState(tokenDocument, persisted);
+    if (pending?.catch) pending.catch((error) => console.warn(`${MODULE_ID} | Could not persist turn state`, error));
+  } catch (error) {
+    console.warn(`${MODULE_ID} | Could not persist turn state`, error);
+  }
+}
+
+function recordActivation(tokenDocument, activationType, deps) {
+  if (!["action", "bonus"].includes(activationType)) return;
+  usedActivationsForToken(tokenDocument, deps).add(activationType);
+  persistTurnState(tokenDocument, deps);
 }
 
 function sameActor(a, b) {
@@ -130,6 +167,9 @@ export function canGrantDash(tokenDocument, activationType, deps = {}) {
   if (grants.some((grant) => grant.activationType === activationType)) {
     return { allowed: false, reason: "alreadyUsed" };
   }
+  if (usedActivationsForToken(tokenDocument, resolved).has(activationType)) {
+    return { allowed: false, reason: "activationAlreadyUsed" };
+  }
 
   if (tokenDocument?.actor?.isOwner === false && !resolved.isGM()) {
     return { allowed: false, reason: "notOwner" };
@@ -149,13 +189,8 @@ export function grantDash(tokenDocument, activationType = "action", source = "ma
   grants.push(grant);
   grantsByToken.set(id, grants);
 
-  const persisted = { turnKey, grants: grants.map((entry) => ({ ...entry })) };
-  try {
-    const pending = resolved.persistState(tokenDocument, persisted);
-    if (pending?.catch) pending.catch((error) => console.warn(`${MODULE_ID} | Could not persist Dash state`, error));
-  } catch (error) {
-    console.warn(`${MODULE_ID} | Could not persist Dash state`, error);
-  }
+  usedActivationsForToken(tokenDocument, resolved).add(activationType);
+  persistTurnState(tokenDocument, resolved);
   resolved.emitDash(tokenDocument, grant);
 
   return { allowed: true, reason: null, dashCount: grants.length };
@@ -175,6 +210,8 @@ function warnForReason(reason, deps) {
     notInCombat: "FQRESTRAIN.notifications.dashNotInCombat",
     notTurn: "FQRESTRAIN.notifications.dashNotTurn",
     alreadyUsed: "FQRESTRAIN.notifications.dashAlreadyUsed",
+    activationAlreadyUsed: "FQRESTRAIN.notifications.activationAlreadyUsed",
+    activationSpentByDash: "FQRESTRAIN.notifications.activationSpentByDash",
     noCunningAction: "FQRESTRAIN.notifications.cunningActionMissing",
     notOwner: "FQRESTRAIN.notifications.dashNotOwner",
     noToken: "FQRESTRAIN.notifications.dashNoToken",
@@ -218,22 +255,38 @@ export function registerDashTracking(deps = {}) {
   Hooks.on("updateCombat", () => syncTurn(resolved.getCombat()));
 
   Hooks.on("dnd5e.preUseActivity", (activity) => {
-    if (!isDashActivity(activity)) return true;
-    const activationType = getActivityActivationType(activity) === "bonus" ? "bonus" : "action";
+    const activationType = getActivityActivationType(activity);
+    if (!["action", "bonus"].includes(activationType)) return true;
+
     const token = findTurnTokenForActor(activity?.item?.actor, resolved.getCombat());
     if (!token) return true;
 
-    const check = canGrantDash(token, activationType, resolved);
-    if (check.allowed) return true;
-    warnForReason(check.reason, resolved);
-    return false;
+    if (isDashActivity(activity)) {
+      const check = canGrantDash(token, activationType, resolved);
+      if (check.allowed) return true;
+      warnForReason(check.reason, resolved);
+      return false;
+    }
+
+    if (grantsForToken(token, resolved).some((grant) => grant.activationType === activationType)) {
+      warnForReason("activationSpentByDash", resolved);
+      return false;
+    }
+
+    return true;
   });
 
   Hooks.on("dnd5e.postUseActivity", (activity) => {
-    if (!isDashActivity(activity)) return true;
-    const activationType = getActivityActivationType(activity) === "bonus" ? "bonus" : "action";
+    const activationType = getActivityActivationType(activity);
+    if (!["action", "bonus"].includes(activationType)) return true;
+
     const token = findTurnTokenForActor(activity?.item?.actor, resolved.getCombat());
     if (!token) return true;
+
+    if (!isDashActivity(activity)) {
+      recordActivation(token, activationType, resolved);
+      return true;
+    }
 
     const result = grantDash(token, activationType, activity?.item?.system?.identifier ?? activity?.name ?? "activity", resolved);
     if (result.allowed) {
@@ -251,4 +304,5 @@ export function registerDashTracking(deps = {}) {
 export function clearDashTracking() {
   turnKey = null;
   grantsByToken = new Map();
+  usedActivationsByToken = new Map();
 }
