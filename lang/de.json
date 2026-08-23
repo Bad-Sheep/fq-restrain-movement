@@ -34,5 +34,7 @@
   "FQRESTRAIN.notifications.dashNoToken": "Für den aktuellen Kämpfer wurde kein Token gefunden.",
   "FQRESTRAIN.notifications.dashDisabled": "Sprint/Dash-Bewegung ist in den Moduleinstellungen deaktiviert.",
   "FQRESTRAIN.notifications.cunningActionMissing": "Dieser Charakter verfügt nicht über Flinke Aktion/Cunning Action.",
-  "FQRESTRAIN.notifications.dashNotOwner": "Du besitzt das Token des aktuellen Kämpfers nicht."
+  "FQRESTRAIN.notifications.dashNotOwner": "Du besitzt das Token des aktuellen Kämpfers nicht.",
+  "FQRESTRAIN.notifications.activationAlreadyUsed": "Sprint/Dash ist nicht möglich, weil diese Aktionsart in diesem Zug bereits verwendet wurde.",
+  "FQRESTRAIN.notifications.activationSpentByDash": "Diese Aktionsart ist nicht mehr verfügbar, weil Sprint/Dash sie in diesem Zug bereits verbraucht hat."
 }
