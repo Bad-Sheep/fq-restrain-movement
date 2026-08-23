@@ -44,7 +44,7 @@
   "socket": false,
   "url": "https://github.com/Bad-Sheep/fq-restrain-movement",
   "manifest": "https://raw.githubusercontent.com/Bad-Sheep/fq-restrain-movement/testing/module.json",
-  "download": "https://raw.githubusercontent.com/Bad-Sheep/fq-restrain-movement/testing/fq-restrain-movement.zip",
+  "download": "https://raw.githubusercontent.com/Bad-Sheep/fq-restrain-movement/testing/fq-restrain-movement.zip?v=1.1.0-test1",
   "compatibility": {
     "minimum": "14",
     "verified": "14.367"
