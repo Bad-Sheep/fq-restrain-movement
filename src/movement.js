@@ -1,22 +1,15 @@
 /**
- * Lecteurs de mode de déplacement (dnd5e). Même patron que `src/combat.js` :
- * les entrées Foundry/dnd5e passent par `deps` (injectables via
- * `defaultDeps()`), la logique reste pure et testable sans runtime.
+ * dnd5e movement-mode readers and unit conversion helpers.
  *
- * Le module est explicitement lié à dnd5e (cf. `relationships.systems` dans
- * `module.json`) : la résolution de vitesse suit `CONFIG.DND5E.movementTypes`
- * (dont l'indicateur `walkFallback` d'escalade/nage) et les actions de
- * déplacement Foundry `CONFIG.Token.movement.actions` (dont l'indicateur
- * `teleport`).
+ * Speeds on an Actor are stored in `actor.system.attributes.movement` and carry
+ * their own `movement.units` value. Movement-path costs, however, are measured
+ * in the Scene grid unit. The original module assumed both were feet. This
+ * fork normalises known dnd5e units so metric worlds (and mixed-unit scenes)
+ * are enforced correctly.
  */
 
 import { DEFAULT_MOVEMENT_ACTION, WALK_FALLBACK_ACTIONS } from "./constants.js";
 
-/**
- * Dépendances par défaut, branchées sur Foundry/dnd5e en production.
- * Lectures défensives : aucun accès n'échoue si `CONFIG` n'est pas peuplé.
- * @returns {{ getActionConfig: (action: string) => object|undefined, getActionIds: () => string[], getMovementTypeConfig: (action: string) => object|undefined, localize: (key: string) => string }}
- */
 function defaultDeps() {
   return {
     getActionConfig: (action) =>
@@ -25,124 +18,130 @@ function defaultDeps() {
       typeof CONFIG !== "undefined" ? Object.keys(CONFIG?.Token?.movement?.actions ?? {}) : [],
     getMovementTypeConfig: (action) =>
       typeof CONFIG !== "undefined" ? CONFIG?.DND5E?.movementTypes?.[action] : undefined,
+    getMovementUnitConfig: (unit) =>
+      typeof CONFIG !== "undefined" ? CONFIG?.DND5E?.movementUnits?.[unit] : undefined,
+    getMovementUnitIds: () =>
+      typeof CONFIG !== "undefined" ? Object.keys(CONFIG?.DND5E?.movementUnits ?? {}) : [],
+    getSceneUnit: () =>
+      typeof canvas !== "undefined" ? canvas?.scene?.grid?.units : undefined,
     localize: (key) => (typeof game !== "undefined" ? game.i18n.localize(key) : key),
   };
 }
 
-/**
- * Normalise une vitesse dnd5e : nombre fini positif ou nul, sinon `null`
- * (vitesse inconnue — jamais `0` par défaut, pour distinguer « pas de donnée »
- * de « vitesse nulle »).
- * @param {any} value
- * @returns {number|null}
- */
 function toSpeed(value) {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
-/**
- * Action de déplacement en jeu pour cette mise à jour : l'action portée par
- * l'update si elle change, sinon celle du token, sinon la marche.
- * @param {object} tokenDocument
- * @param {object} [changes]
- * @returns {string}
- */
+function normText(value) {
+  return typeof value === "string" ? value.trim().toLocaleLowerCase() : "";
+}
+
+export function normalizeMovementUnit(unit, deps = {}) {
+  const resolved = { ...defaultDeps(), ...deps };
+  const raw = normText(unit);
+  if (!raw) return null;
+
+  if (resolved.getMovementUnitConfig(unit)) return unit;
+
+  const aliases = {
+    ft: "ft",
+    foot: "ft",
+    feet: "ft",
+    "'": "ft",
+    m: "m",
+    meter: "m",
+    meters: "m",
+    metre: "m",
+    metres: "m",
+  };
+  if (aliases[raw]) return aliases[raw];
+
+  for (const id of resolved.getMovementUnitIds()) {
+    const config = resolved.getMovementUnitConfig(id) ?? {};
+    const candidates = [
+      id,
+      config.abbreviation,
+      config.label,
+      config.formattingUnit,
+      config.abbreviation ? resolved.localize(config.abbreviation) : null,
+      config.label ? resolved.localize(config.label) : null,
+    ];
+    if (candidates.some((candidate) => normText(candidate) === raw)) return id;
+  }
+
+  return null;
+}
+
+export function convertMovementDistance(value, fromUnit, toUnit, deps = {}) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return value;
+  if (!fromUnit || !toUnit || fromUnit === toUnit) return value;
+
+  const resolved = { ...defaultDeps(), ...deps };
+  const from = resolved.getMovementUnitConfig(fromUnit);
+  const to = resolved.getMovementUnitConfig(toUnit);
+  const fromConversion = Number(from?.conversion);
+  const toConversion = Number(to?.conversion);
+
+  if (!Number.isFinite(fromConversion) || !Number.isFinite(toConversion) || toConversion === 0) return value;
+  return value * fromConversion / toConversion;
+}
+
+export function getMovementUnitLabel(unit, deps = {}) {
+  if (!unit) return "";
+  const resolved = { ...defaultDeps(), ...deps };
+  const config = resolved.getMovementUnitConfig(unit) ?? {};
+  const raw = config.abbreviation ?? config.label ?? unit;
+  return typeof raw === "string" ? resolved.localize(raw) : unit;
+}
+
 export function getMovementAction(tokenDocument, changes) {
   return changes?.movementAction ?? tokenDocument?.movementAction ?? DEFAULT_MOVEMENT_ACTION;
 }
 
-/**
- * L'action retombe-t-elle sur la vitesse de marche ? Vrai pour la marche et le
- * saut (`WALK_FALLBACK_ACTIONS`), pour les types dnd5e marqués `walkFallback`
- * (escalade, nage) et pour toute action inconnue de dnd5e (ramper, etc.) —
- * même logique que la règle colorée du système.
- * @param {string} action
- * @param {{ getMovementTypeConfig: (action: string) => object|undefined }} deps
- * @returns {boolean}
- */
 export function usesWalkFallback(action, deps) {
   if (WALK_FALLBACK_ACTIONS.includes(action)) return true;
-
   const config = deps.getMovementTypeConfig(action);
   return !config || Boolean(config.walkFallback);
 }
 
-/**
- * Plafond de déplacement (en pieds) pour une action donnée.
- * - `null` : aucune restriction applicable (téléportation, ou acteur sans
- *   aucune donnée de vitesse — véhicule, token sans acteur...).
- * - `0` : l'acteur ne peut pas se déplacer dans ce mode (vitesse à 0, que ce
- *   soit la marche d'un acteur entravé ou une action « vol » sans vitesse de
- *   vol) — tout déplacement dans ce mode est bloqué.
- * - `n > 0` : plafond en pieds.
- * @param {string} action
- * @param {object|null} movement - `actor.system.attributes.movement`
- * @param {{ getActionConfig: Function, getMovementTypeConfig: Function }} deps
- * @returns {number|null}
- */
 export function resolveActionSpeed(action, movement, deps) {
   if (!movement) return null;
-
-  // Téléportation (blink, displace...) : hors budget de déplacement.
   if (deps.getActionConfig(action)?.teleport) return null;
 
   const own = toSpeed(movement[action]);
 
   if (usesWalkFallback(action, deps)) {
     const walk = toSpeed(movement.walk);
-
-    // Aucune des deux vitesses n'est renseignée (véhicule, acteur hors schéma
-    // créature...) : on ne restreint pas, faute de donnée exploitable.
     if (own === null && walk === null) return null;
-
-    // Repli marche : le plafond est le meilleur des deux. Une vitesse à 0
-    // renseignée reste un plafond à 0 — l'acteur ne peut pas bouger.
     return Math.max(own ?? 0, walk ?? 0);
   }
 
-  // Mode dédié (vol, terrier) : pas de repli. `0` bloque, absent ne restreint pas.
   return own;
 }
 
-/**
- * Libellé localisé d'une action, pour les notifications. Priorité au libellé
- * dnd5e du type de mouvement, repli sur celui de l'action Foundry, puis sur
- * l'identifiant brut.
- * @param {string} action
- * @param {{ getActionConfig: Function, getMovementTypeConfig: Function, localize: Function }} deps
- * @returns {string}
- */
 export function getActionLabel(action, deps) {
   const key = deps.getMovementTypeConfig(action)?.label ?? deps.getActionConfig(action)?.label;
   return key ? deps.localize(key) : action;
 }
 
-/**
- * Agrège le contexte de mode de déplacement, fusionné dans le contexte de
- * mouvement par `buildMovementContext()` :
- * - `movementAction` : action de cette mise à jour ;
- * - `speed` : plafond de l'action courante (compatibilité, message de blocage) ;
- * - `speedByAction` : plafond par action, consommé segment par segment par la
- *   règle de distance (un tour peut mélanger marche puis vol) ;
- * - `actionLabels` : libellés localisés par action.
- * @param {object} tokenDocument
- * @param {object} [changes]
- * @param {object} [deps]
- * @returns {{ movementAction: string, speed: number|undefined, speedByAction: Record<string, number|null>, actionLabels: Record<string, string> }}
- */
 export function readMovementContext(tokenDocument, changes, deps = {}) {
   const resolved = { ...defaultDeps(), ...deps };
-
   const movement = tokenDocument?.actor?.system?.attributes?.movement ?? null;
   const movementAction = getMovementAction(tokenDocument, changes);
 
-  // L'action courante est toujours couverte, même absente du registre Foundry.
-  const actions = new Set([...resolved.getActionIds(), movementAction]);
+  const actorUnit = normalizeMovementUnit(movement?.units, resolved);
+  const sceneUnit = normalizeMovementUnit(resolved.getSceneUnit(), resolved);
+  const measurementUnit = sceneUnit ?? actorUnit;
 
+  const actions = new Set([...resolved.getActionIds(), movementAction]);
   const speedByAction = {};
   const actionLabels = {};
+
   for (const action of actions) {
-    speedByAction[action] = resolveActionSpeed(action, movement, resolved);
+    const actorSpeed = resolveActionSpeed(action, movement, resolved);
+    speedByAction[action] = (typeof actorSpeed === "number" && actorUnit && measurementUnit)
+      ? convertMovementDistance(actorSpeed, actorUnit, measurementUnit, resolved)
+      : actorSpeed;
     actionLabels[action] = getActionLabel(action, resolved);
   }
 
@@ -151,5 +150,8 @@ export function readMovementContext(tokenDocument, changes, deps = {}) {
     speed: speedByAction[movementAction] ?? undefined,
     speedByAction,
     actionLabels,
+    actorMovementUnit: actorUnit,
+    movementUnit: measurementUnit,
+    movementUnitLabel: getMovementUnitLabel(measurementUnit, resolved),
   };
 }

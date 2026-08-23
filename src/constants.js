@@ -2,6 +2,7 @@ export const MODULE_ID = "fq-restrain-movement";
 
 export const SETTINGS = {
   distanceEnabled: "distanceEnabled",
+  dashEnabled: "dashEnabled",
   turnEnabled: "turnEnabled",
   gmNotRestrained: "gmNotRestrained",
   takeBackEnabled: "takeBackEnabled",
@@ -11,23 +12,19 @@ export const SETTINGS = {
 export const FLAGS = {
   exempt: "exempt",
   distanceLimit: "distanceLimit",
+  dashState: "dashState",
 };
 
 export const HOOK_EVALUATE = "fq-restrain-movement.evaluate";
+export const HOOK_DASH = "fq-restrain-movement.dash";
 
-/** Action de déplacement par défaut quand aucune n'est portée par l'update. */
 export const DEFAULT_MOVEMENT_ACTION = "walk";
-
-/**
- * Actions dont le plafond retombe explicitement sur la vitesse de marche, en
- * complément de l'indicateur `walkFallback` de `CONFIG.DND5E.movementTypes` :
- * la marche elle-même, et le saut (dnd5e stocke sous `movement.jump` une
- * distance de saut, pas une vitesse — elle ne doit pas servir de plafond).
- */
 export const WALK_FALLBACK_ACTIONS = ["walk", "jump"];
 
 export const KEYBINDINGS = {
   bypass: "bypass",
+  dash: "dash",
+  cunningDash: "cunningDash",
 };
 
 export const RULE_IDS = {

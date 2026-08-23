@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests
+        run: npm test
+      - name: Run lint
+        run: npm run lint
+      - name: Build Foundry package
+        run: |
+          mkdir -p dist/package
+          cp module.json LICENSE README.md dist/package/
+          cp -R src lang dist/package/
+          cd dist/package
+          zip -r ../fq-restrain-movement.zip .
+      - name: Upload Foundry package
+        uses: actions/upload-artifact@v4
+        with:
+          name: fq-restrain-movement-foundry
+          path: dist/fq-restrain-movement.zip
+          if-no-files-found: error

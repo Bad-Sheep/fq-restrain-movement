@@ -1,45 +1,32 @@
-# FQ Restrain Movement
+# FQ Restrain Movement Extended
 
-Module Foundry VTT (v14, système dnd5e) qui restreint les déplacements des tokens des joueurs. Chaque restriction s'active indépendamment, et le MJ peut toujours laisser passer un déplacement au cas par cas.
+A Foundry VTT v14 / dnd5e movement-enforcement module. This repository is a maintained fork of **FQ Restrain Movement** by Lyrkhan and keeps the original MIT license.
 
-Le module intercepte souris **et** clavier : les deux passent par le même point de contrôle.
+The module intercepts both mouse and keyboard token movement and applies the same rules to each.
 
-## Fonctionnalités
+## Features
 
-- **Limite de vitesse en combat** — à son tour, un token ne peut pas dépasser la vitesse du mode de déplacement qu'il utilise (marche, vol, terrier, escalade, nage), en pieds. Une vitesse à 0 interdit tout déplacement dans ce mode — un acteur avec une vitesse de marche à 0 ne peut pas bouger, et un jeton en mode vol sans vitesse de vol non plus. Escalade et nage retombent sur la vitesse de marche, et la téléportation n'est jamais plafonnée. Un jeton sans donnée de vitesse exploitable (véhicule, jeton sans acteur) n'est pas restreint. Quand un tour mélange plusieurs modes, la règle dnd5e de bascule s'applique : la distance déjà parcourue est décomptée de la vitesse du nouveau mode.
-- **Blocage hors de son tour** — en combat, un token ne peut pas bouger tant que ce n'est pas son tour. Hors combat, aucune restriction.
-- **Exception MJ** — le MJ n'est pas soumis aux restrictions (activé par défaut).
-- **Interdiction de revenir en arrière (take-back)** — une fois déplacé, un token ne peut plus revenir vers sa position engagée, avec une fenêtre de grâce configurable pour corriger un déplacement avant qu'il ne soit figé.
+- Combat movement is limited to the actor's configured movement speed.
+- Metric and imperial dnd5e movement units are converted automatically to the Scene grid unit.
+- Movement modes such as walk, fly, swim, climb, burrow and teleport keep the original FQ behaviour.
+- Dash grants one additional movement-speed budget for the current turn.
+- Cunning Action: Dash grants the same additional movement budget while using the bonus-action slot.
+- Action economy is tracked for Dash and Cunning Action: Dash.
+- Argon Combat HUD (DND5E) integration: Argon's built-in Dash special-action button is converted into a real Dash grant instead of only posting its informational chat card. Argon's Action/Bonus Action indicator is synchronized when Dash is granted.
+- Optional blocking of movement outside the active token's turn.
+- Optional take-back prevention.
+- GM bypass and extension hooks remain available.
 
-## Réglages (menu du module, réservés au MJ)
+## Argon Combat HUD
 
-| Réglage | Effet | Défaut |
-|---------|-------|--------|
-| Enable combat speed limit | Limite le déplacement à la vitesse du mode utilisé, à son tour en combat | On     |
-| Block movement out of turn | Bloque tout déplacement hors de son tour en combat | On     |
-| GM is not restrained | Exempte le MJ de toutes les restrictions | On     |
-| Block taking back a move | Interdit le retour vers la position engagée | Off    |
-| Take-back grace window (seconds) | Délai avant gel de la position (`0` = gel immédiat) | 0      |
+When both `enhancedcombathud` and `enhancedcombathud-dnd5e` are active, the module recognises Argon's built-in fallback Dash card. Clicking **Dash** in Argon's Action panel therefore grants the additional movement budget and consumes/synchronises the Action panel instead of posting only the rules text to chat. Real dnd5e Dash Activities continue to use the normal dnd5e Activity hooks.
 
-## Contournements (override)
+## Compatibility
 
-Chaque restriction peut laisser passer un déplacement sans être désactivée globalement :
-
-- **MJ** — exempté si « GM is not restrained » est actif.
-- **Touche de bypass** — maintenir la touche (par défaut `Alt` gauche) pendant le déplacement.
-- **Exemption par token** — via un flag sur le token.
-- **Hook `fq-restrain-movement.evaluate`** — un handler peut forcer l'autorisation ou le blocage.
-
-## Compatibilité
-
-- Foundry VTT v14+ (vérifié 14.365)
-- Système dnd5e 5.0+ (vérifié 5.3.3) — module réservé à dnd5e : la résolution des vitesses s'appuie sur `CONFIG.DND5E.movementTypes`
-- Aucune dépendance runtime
-
-## Langues
-
-Anglais et Français.
+- Foundry VTT v14+
+- dnd5e 5.0+
+- Argon Combat HUD integration is optional; Argon is not a required dependency.
 
 ## Licence
 
-MIT — voir [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).
