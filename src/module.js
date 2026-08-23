@@ -8,6 +8,7 @@ import { makeTurnRule } from "./rules/turn.js";
 import { makeTakeBackRule } from "./rules/take-back.js";
 import { registerTracking } from "./tracking.js";
 import { registerDashTracking, grantDash, readDashContext } from "./dash.js";
+import { registerArgonIntegration } from "./integrations/argon.js";
 
 Hooks.once("init", () => {
   console.log(`${MODULE_ID} | init FQ Restrain Movement Extended`);
@@ -18,6 +19,7 @@ Hooks.once("init", () => {
   registerRule(makeTakeBackRule());
   registerTracking();
   registerDashTracking();
+  registerArgonIntegration();
   registerInterception();
 });
 

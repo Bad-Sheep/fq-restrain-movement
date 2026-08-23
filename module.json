@@ -2,7 +2,7 @@
   "id": "fq-restrain-movement",
   "title": "FQ Restrain Movement Extended",
   "description": "Configurable dnd5e token movement enforcement with metric/imperial unit support, Dash and Cunning Action: Dash tracking, movement-mode speed limits, out-of-turn blocking and take-back rules.",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "languages": [
     {
       "lang": "en",
@@ -44,7 +44,7 @@
   "socket": false,
   "url": "https://github.com/Bad-Sheep/fq-restrain-movement",
   "manifest": "https://raw.githubusercontent.com/Bad-Sheep/fq-restrain-movement/testing/module.json",
-  "download": "https://raw.githubusercontent.com/Bad-Sheep/fq-restrain-movement/testing/fq-restrain-movement.zip?v=1.1.0-test1",
+  "download": "https://raw.githubusercontent.com/Bad-Sheep/fq-restrain-movement/testing/fq-restrain-movement.zip?v=1.1.1-test2",
   "compatibility": {
     "minimum": "14",
     "verified": "14.367"
