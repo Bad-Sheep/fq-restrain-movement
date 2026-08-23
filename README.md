@@ -1,45 +1,65 @@
-# FQ Restrain Movement
+# FQ Restrain Movement Extended
 
-Module Foundry VTT (v14, système dnd5e) qui restreint les déplacements des tokens des joueurs. Chaque restriction s'active indépendamment, et le MJ peut toujours laisser passer un déplacement au cas par cas.
+A Foundry VTT v14 / dnd5e movement-enforcement module. This repository is a maintained fork of **FQ Restrain Movement** by Lyrkhan and keeps the original MIT license.
 
-Le module intercepte souris **et** clavier : les deux passent par le même point de contrôle.
+The module intercepts both mouse and keyboard token movement and applies the same rules to each.
 
-## Fonctionnalités
+## Features
 
-- **Limite de vitesse en combat** — à son tour, un token ne peut pas dépasser la vitesse du mode de déplacement qu'il utilise (marche, vol, terrier, escalade, nage), en pieds. Une vitesse à 0 interdit tout déplacement dans ce mode — un acteur avec une vitesse de marche à 0 ne peut pas bouger, et un jeton en mode vol sans vitesse de vol non plus. Escalade et nage retombent sur la vitesse de marche, et la téléportation n'est jamais plafonnée. Un jeton sans donnée de vitesse exploitable (véhicule, jeton sans acteur) n'est pas restreint. Quand un tour mélange plusieurs modes, la règle dnd5e de bascule s'applique : la distance déjà parcourue est décomptée de la vitesse du nouveau mode.
-- **Blocage hors de son tour** — en combat, un token ne peut pas bouger tant que ce n'est pas son tour. Hors combat, aucune restriction.
-- **Exception MJ** — le MJ n'est pas soumis aux restrictions (activé par défaut).
-- **Interdiction de revenir en arrière (take-back)** — une fois déplacé, un token ne peut plus revenir vers sa position engagée, avec une fenêtre de grâce configurable pour corriger un déplacement avant qu'il ne soit figé.
+- **Combat speed enforcement** — on its turn, a token cannot exceed the speed of the movement mode it is currently using (walk, fly, burrow, climb, swim). A speed of `0` prevents movement in that mode. Teleport movement is not capped.
+- **Metric + imperial support** — Actor movement units and Scene grid units are resolved through dnd5e's movement-unit configuration. Mixed-unit cases are converted with the system conversion values (D&D's simplified `5 ft = 1.5 m`).
+- **Dash** — using Dash grants one additional movement-speed budget for the current turn. Example: `7.5 m` becomes `15 m`.
+- **Cunning Action: Dash** — a bonus-action Dash grants another movement-speed budget. Example: `7.5 m` normal + action Dash + bonus-action Dash = `22.5 m`.
+- **Action economy integration** — Dash consumes its action type. If an action was already used, action Dash is rejected; if Dash spent the action, later action Activities are rejected. The same applies to bonus-action Dash. Ordinary multiple Attack Activities remain possible unless Dash spent the action, preserving Extra Attack behavior.
+- **dnd5e Activity detection** — Dash Activities are detected through `dnd5e.preUseActivity` / `dnd5e.postUseActivity`.
+- **2014 Cunning Action fallback** — the 2014 dnd5e Cunning Action Activity does not expose whether Dash, Disengage or Hide was chosen. A dedicated configurable **Cunning Action: Dash** keybinding is therefore provided.
+- **Shared turn state** — Dash/action state is stored turn-bound on the token so player and GM clients use the same movement budget.
+- **Block movement out of turn** — optional; can be disabled when another module such as Illandril's Turn Marker already owns that responsibility.
+- **GM bypass and take-back rules** — retained from the upstream module.
 
-## Réglages (menu du module, réservés au MJ)
+## Example
 
-| Réglage | Effet | Défaut |
-|---------|-------|--------|
-| Enable combat speed limit | Limite le déplacement à la vitesse du mode utilisé, à son tour en combat | On     |
-| Block movement out of turn | Bloque tout déplacement hors de son tour en combat | On     |
-| GM is not restrained | Exempte le MJ de toutes les restrictions | On     |
-| Block taking back a move | Interdit le retour vers la position engagée | Off    |
-| Take-back grace window (seconds) | Délai avant gel de la position (`0` = gel immédiat) | 0      |
+A character has a walking speed of **7.5 m**:
 
-## Contournements (override)
+1. The character may move up to **7.5 m** normally.
+2. Attempting to move farther is blocked.
+3. After using **Dash** as an action, the cap becomes **15 m** for that turn.
+4. A Rogue using **Cunning Action: Dash** can raise the cap to **22.5 m** if its bonus action is still available.
+5. The state resets automatically on the next combat turn.
 
-Chaque restriction peut laisser passer un déplacement sans être désactivée globalement :
+## Settings
 
-- **MJ** — exempté si « GM is not restrained » est actif.
-- **Touche de bypass** — maintenir la touche (par défaut `Alt` gauche) pendant le déplacement.
-- **Exemption par token** — via un flag sur le token.
-- **Hook `fq-restrain-movement.evaluate`** — un handler peut forcer l'autorisation ou le blocage.
+| Setting | Effect | Default |
+|---|---|---|
+| Enable combat speed limit | Enforces the current movement-mode speed | On |
+| Enable Dash movement | Enables Dash/Cunning Dash tracking | On |
+| Block movement out of turn | Prevents movement outside the token's turn | On |
+| GM is not restrained | Exempts the GM from movement restrictions | On |
+| Block taking back a move | Prevents returning toward the engaged position | Off |
+| Take-back grace window | Delay before the position is locked | 0 s |
 
-## Compatibilité
+## Keybindings
 
-- Foundry VTT v14+ (vérifié 14.365)
-- Système dnd5e 5.0+ (vérifié 5.3.3) — module réservé à dnd5e : la résolution des vitesses s'appuie sur `CONFIG.DND5E.movementTypes`
-- Aucune dépendance runtime
+The existing bypass key remains `Left Alt` by default.
 
-## Langues
+Two additional keybindings are available under Foundry's **Configure Controls** screen and intentionally have no default key to avoid conflicts:
 
-Anglais et Français.
+- **Use Dash action**
+- **Use Cunning Action: Dash**
 
-## Licence
+If a character sheet or another UI already activates a recognisable Dash Activity, the keybinding is not required.
 
-MIT — voir [LICENSE](LICENSE).
+## Compatibility
+
+- Foundry VTT v14+, verified against `14.367`
+- dnd5e `5.0.0`+, verified against `5.3.3`
+- No runtime dependencies
+- English, French and German localization
+
+## Current scope
+
+The fork handles the normal action Dash and bonus-action Dash/Cunning Action. Special action-economy sources that create additional actions, such as Action Surge or Haste, are not yet modelled as extra Dash slots.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Original project copyright and authorship remain credited in the module manifest.
